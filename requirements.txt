@@ -1,0 +1,9 @@
+# Основные зависимости
+selenium
+requests
+pytest
+allure-pytest
+allure-python-commons
+webdriver-manager
+flake8
+faker

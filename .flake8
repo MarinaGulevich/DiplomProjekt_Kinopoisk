@@ -1,0 +1,2 @@
+g[flake8]
+exclude = .git, __pycache__, .env, .venv, env, venv,
