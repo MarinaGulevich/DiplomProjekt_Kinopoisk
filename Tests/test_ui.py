@@ -1,44 +1,109 @@
 import pytest
-import allure
-from Pages.main_page import MainPage
 from selenium import webdriver
-from config import MAIN_URL, TITLE
+from selenium.webdriver.common.by import By
+from selenium.webdriver.common.keys import Keys
+from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support import expected_conditions as EC
+import allure
 
 
+#Фикстура для инициализации и закрытия драйвера.
 @pytest.fixture
 def driver():
     driver = webdriver.Chrome()
+    driver.maximize_window()
+    driver.implicitly_wait(50)
     yield driver
     driver.quit()
 
 
-@pytest.fixture
-def main_page(driver):
-    driver.get(MAIN_URL)
-    driver.get(MAIN_URL)
-    return MainPage(driver, MAIN_URL)
+@allure.feature("Поиск на Кинопоиске")
+@allure.story("Поиск по названию")
+def test_search_by_title(driver):
+    with allure.step("Перейти на главную страницу"):
+        driver.get("https://www.kinopoisk.ru/")
+    movie_title = "Интерстеллар"
+
+    with allure.step(f"Ввести название фильма '{movie_title}' в поисковую строку"):
+        search_input = driver.find_element(By.NAME, "kp_query")
+        search_input.send_keys(movie_title)
+        search_input.send_keys(Keys.RETURN)
+
+    with allure.step(f"Проверить, что результат содержит фильм '{movie_title}'"):
+        try:
+            WebDriverWait(driver, 10).until(
+                EC.presence_of_element_located((By.PARTIAL_LINK_TEXT, movie_title))
+            )
+            result_link = driver.find_element(By.PARTIAL_LINK_TEXT, movie_title)
+            assert movie_title in result_link.text
+        except Exception as e:
+            raise
+
+@allure.story("Поиск по фильму")
+def test_search_by_genre(driver):
+    with allure.step("Перейти на главную страницу"):
+        driver.get("https://www.kinopoisk.ru/")
+    movie_title = "Интерстеллар"
+
+    with allure.step(f"Ввести название фильма '{movie_title}' в поисковую строку"):
+        search_input = driver.find_element(By.NAME, "kp_query")
+        search_input.send_keys(movie_title)
+    movie = driver.find_element(By.ID, "suggest-item-film-258687")
+    assert movie.is_displayed(), "Поле поиска не отображается"
 
 
-@allure.feature("Smoke")
-@allure.story("UI")
-@allure.title("Проверка заголовка главной страницы")
-@pytest.mark.smoke
-def test_check_main_page_title(main_page):
-    with allure.step("Заголовок главной страницы"):
-        assert main_page.check_page_title(TITLE)
+@allure.title("Просмотр подробной информации о фильме")
+def test_view_movie_details(driver):
+    driver.get("https://www.kinopoisk.ru/")
+    search_bar = driver.find_element(
+        By.CSS_SELECTOR, "input[placeholder='Фильмы, сериалы, персоны']")
+    search_bar.send_keys("Интерстеллар")
+    search_bar.send_keys(Keys.ENTER)
+
+    movie_link = WebDriverWait(driver, 20).until(
+        EC.element_to_be_clickable((By.LINK_TEXT, "Интерстеллар"))
+    )
+    movie_link.click()
+
+    movie_info = WebDriverWait(driver, 20).until(
+        EC.presence_of_element_located((
+            By.CSS_SELECTOR, '[class*="styles_paragraph"]'))
+    )
+
+    assert movie_info.is_displayed(), "Подробная информация о фильме не отображается"
 
 
-@allure.feature("Поиск")
-@allure.story("UI")
-@allure.title("Поиск фильмов по названию")
-@pytest.mark.parametrize("film_title",
-                         ["Аватар", "Такси 3"])
-def test_search_book_by_title(main_page, film_title):
-    with allure.step(f"Поиск фильмов по названию"
-                     f" {film_title}"):
-        main_page.search_items_by_phrase(film_title)
-    with allure.step("Количество результатов больше 0"):
-        assert main_page.get_search_results_count() > 0
-    with allure.step(f"Название фильма {film_title} содержится в результатах"):
-        assert film_title in main_page.find_book_titles()
-        assert len(main_page.find_book_titles())
+@allure.title("Проверка заголовка страницы Kinopoisk")
+def test_header(driver):
+    driver.get("https://hd.kinopoisk.ru/")
+    element = driver.find_element(By.TAG_NAME, "h1")
+    assert element.text == "Фильмы и сериалы, премиум‑телеканалы по подписке"
+
+
+@allure.title("Проверка информации об актерах")
+def test_check_actor_info(driver):
+    driver.get("https://www.kinopoisk.ru/")
+    # Переход на страницу фильма
+    search_bar = driver.find_element(
+        By.CSS_SELECTOR, "input[placeholder='Фильмы, сериалы, персоны']")
+    search_bar.send_keys("Интерстеллар")
+    search_bar.send_keys(Keys.ENTER)
+
+    movie_link = WebDriverWait(driver, 20).until(
+        EC.element_to_be_clickable((By.LINK_TEXT, "Интерстеллар"))
+    )
+    movie_link.click()
+
+    # Переход на страницу с главными ролями
+    cast_link = WebDriverWait(driver, 20).until(
+        EC.element_to_be_clickable((By.LINK_TEXT, "В главных ролях"))
+    )
+    cast_link.click()
+
+    # Ожидание заголовка "Актеры"
+    actor_header = WebDriverWait(driver, 20).until(
+        EC.visibility_of_element_located((
+            By.XPATH, "//a[@name='actor']/following-sibling::div[contains(\
+                text(), 'Актеры')]"))
+    )
+    assert actor_header.is_displayed(), "Заголовок 'Актеры' не отображается"

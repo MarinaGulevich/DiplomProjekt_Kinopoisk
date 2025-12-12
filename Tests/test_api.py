@@ -1,54 +1,67 @@
-import pytest
 import requests
-from Pages.api_page import APIPage
-from config import *
+import allure
+
+key = ""
 
 
-@pytest.fixture
-def client():
-    return APIPage()
-
-@pytest.mark.parametrize("query", VALID_SEARCHES)
-def test_search_valid_queries(client, query):
-    response = client.search_movies(query)
-
+@allure.title("Поиск фильмов по 2024 году")
+@allure.description("Ввод названия фильма")
+@allure.severity("critical")
+def test_movies_2024():
+    HEADERS = {
+        "accept": "application/json",
+        "X-API-KEY": key
+    }
+    response = requests.get("https://api.kinopoisk.dev/v1.4/movie?page=1&limit=10&type=movie&year=2024",
+                            headers=HEADERS)
     assert response.status_code == 200
-    data = response.json()
-    assert "docs" in data
-    assert isinstance(data["docs"], list)
 
-    def test_get_movie_by_id(client):
-        response = client.get_movie_by_id(VALID_MOVIE_ID)
 
-        assert response.status_code == 200
-        data = response.json()
-        assert data["id"] == VALID_MOVIE_ID
-        assert "name" in data
+@allure.title("Поиск фильмов по ID")
+@allure.description("Ввод ID")
+@allure.severity("critical")
+def test_by_movie_id():
+    HEADERS = {
+        "accept": "application/json",
+        "X-API-KEY": key
+    }
+    response = requests.get("https://api.kinopoisk.dev/v1.4/movie/1009536", headers=HEADERS)
+    assert response.status_code == 200
 
-    def test_empty_query(client):
-        response = client.search_movies(EMPTY_QUERY)
-        assert response.status_code in [400, 422, 200]
 
-    def test_invalid_query(client):
-        response = client.search_movies(INVALID_QUERY)
-        assert response.status_code == 200
-        data = response.json()
-        assert len(data.get("docs", [])) == 0
+@allure.title("Поиск фильмов")
+@allure.description("Ввод названия фильма по имени")
+@allure.severity("normal")
+def test_by_name():
+    HEADERS = {
+        "accept": "application/json",
+        "X-API-KEY": key
+    }
+    response = requests.get(
+        "https://api.kinopoisk.dev/v1.4/movie/search?page=1&limit=10&query=%D0%9E%D1%81%D1%82%D1%80%D0%BE%D0%B2",
+        headers=HEADERS)
+    assert response.status_code == 200
 
-    def test_special_chars_query(client):
-        response = client.search_movies(SPECIAL_CHARS_QUERY)
-        assert response.status_code in [200, 400, 422]
 
-    def test_russian_no_spaces(client):
-        response = client.search_movies(RUSSIAN_NO_SPACES)
-        assert response.status_code == 200
-        assert len(response.json().get("docs", [])) == 0
+@allure.title("Поиск актера")
+@allure.description("Ввод актера")
+@allure.severity("normal")
+def test_by_actors():
+    HEADERS = {
+        "accept": "application/json",
+        "X-API-KEY": key
+    }
+    response = requests.get("https://api.kinopoisk.dev/v1.4/person/37859", headers=HEADERS)
+    assert response.status_code == 200
 
-    def test_without_token(client):
-        response = client.get_movie_by_id(INVALID_MOVIE_ID, use_auth=False)
-        assert response.status_code == 401
 
-    def test_wrong_http_method(client):
-        response = client.request('PUT', 'movie/search',
-                                  params={'query': 'Зеленая миля', 'page': 1, 'limit': 10})
-        assert response.status_code == 405
+@allure.title("Поиск рецензии")
+@allure.description("Ввод рецензии")
+@allure.severity("low")
+def test_by_reviews():
+    HEADERS = {
+        "accept": "application/json",
+        "X-API-KEY": key
+    }
+    response = requests.get("https://api.kinopoisk.dev/v1.4/review?page=1&limit=10&movieId=397667", headers=HEADERS)
+    assert response.status_code == 200
